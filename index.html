@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>أعمالي | Soufyane — كل مواقعي وبرامجي في مكان واحد</title>
 <meta name="description" content="صفحة Soufyane الجامعة: مواقع وبرامج أندرويد وويندوز وفيديوهات قرآنية، كلها في رابط واحد.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#070d0b">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="أعمالي">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -58,6 +66,16 @@ section>.sub{text-align:center;color:var(--muted);margin-bottom:22px}
 footer{margin-top:56px;border-top:1px solid var(--border);padding:28px 10px 8px;text-align:center;color:var(--muted)}
 footer .sadaqa{color:var(--gold-soft);font-size:1.15rem}
 footer img{width:110px;height:110px;border-radius:14px;border:1px solid var(--border);margin:14px auto 4px;display:block}
+.install-btn{display:inline-flex;align-items:center;gap:10px;margin-top:26px;padding:15px 38px;border-radius:999px;border:1px solid var(--gold);background:linear-gradient(135deg,#e6c77e,#c9a24b);color:#1a1405;font-family:inherit;font-size:1.25rem;font-weight:700;cursor:pointer;box-shadow:0 8px 30px rgba(201,162,75,.35);transition:.2s}
+.install-btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(201,162,75,.5)}
+.install-btn.done{background:var(--teal);color:var(--gold-soft);cursor:default;box-shadow:none}
+.install-hint{color:var(--muted);font-size:.95rem;margin-top:8px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:none;align-items:center;justify-content:center;padding:18px}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(165deg,var(--card2),var(--card));border:1px solid var(--gold);border-radius:20px;max-width:460px;width:100%;padding:26px 24px;text-align:right;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal h3{color:var(--gold-soft);font-size:1.4rem;margin-bottom:12px;text-align:center}
+.modal ol{margin:0 22px 14px 0;color:var(--text)}
+.modal .close{display:block;margin:6px auto 0;padding:10px 34px;border-radius:999px;border:1px solid var(--gold);background:transparent;color:var(--gold-soft);font-family:inherit;font-size:1.05rem;font-weight:700;cursor:pointer}
 @media (max-width:560px){.grid{grid-template-columns:1fr}.hero{padding-top:36px}}
 </style>
 </head>
@@ -68,6 +86,8 @@ footer img{width:110px;height:110px;border-radius:14px;border:1px solid var(--bo
     <h1>أعمالي</h1>
     <div class="name">Soufyane</div>
     <p>كل مواقعي وبرامجي وفيديوهاتي في مكان واحد، حتى لا أضيع بين الروابط. احفظ هذا الرابط وحده، ومنه تصل إلى كل شيء.</p>
+    <button class="install-btn" id="installBtn" type="button">📱 تثبيت الموقع على الهاتف</button>
+    <div class="install-hint" id="installHint">ثبّته كتطبيق على شاشتك الرئيسية، ويفتح دون إنترنت</div>
     <img class="qr" src="qr.png" alt="رمز QR لصفحة أعمالي">
     <div class="qr-cap">امسح الرمز بكاميرا هاتفك لفتح هذه الصفحة</div>
     <a class="url" href="https://soufazri-wq.github.io/my-works/">soufazri-wq.github.io/my-works</a>
@@ -84,6 +104,14 @@ footer img{width:110px;height:110px;border-radius:14px;border:1px solid var(--bo
     <div>شارك الرمز أو الرابط مع من تحب، فالدالّ على الخير كفاعله.</div>
     <div id="updated"></div>
   </footer>
+</div>
+
+<div class="modal-bg" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+  <div class="modal">
+    <h3 id="installModalTitle">📱 تثبيت «أعمالي» على هاتفك</h3>
+    <div id="installSteps"></div>
+    <button class="close" id="installClose" type="button">حسنًا</button>
+  </div>
 </div>
 
 <script>
@@ -187,6 +215,56 @@ document.getElementById('q').addEventListener('input', e => {
     sec.style.display = secAny ? '' : 'none';
   });
   document.getElementById('empty').style.display = any ? 'none' : 'block';
+});
+
+/* ===== تثبيت الموقع على الهاتف (PWA) ===== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+const installBtn = document.getElementById('installBtn');
+const installHint = document.getElementById('installHint');
+const installModal = document.getElementById('installModal');
+const installSteps = document.getElementById('installSteps');
+let deferredPrompt = null;
+
+const isStandalone = () =>
+  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+function markInstalled() {
+  installBtn.textContent = 'مثبّت على هاتفك ✓';
+  installBtn.classList.add('done');
+  installHint.textContent = 'افتحه من أيقونة «أعمالي» على شاشتك الرئيسية';
+}
+if (isStandalone()) markInstalled();
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+window.addEventListener('appinstalled', () => { deferredPrompt = null; markInstalled(); });
+
+function showInstallHelp() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  installSteps.innerHTML = isIOS
+    ? '<ol><li>اضغط زر <b>المشاركة</b> ⬆ في أسفل متصفح سفاري.</li><li>اختر <b>إضافة إلى الشاشة الرئيسية</b>.</li><li>اضغط <b>إضافة</b>، فتظهر أيقونة «أعمالي» على هاتفك.</li></ol>'
+    : '<ol><li>اضغط قائمة المتصفح <b>⋮</b> في الأعلى.</li><li>اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li><li>أكّد التثبيت، فتظهر أيقونة «أعمالي» على هاتفك.</li></ol>'
+      + '<p style="color:var(--muted);font-size:.95rem">إن فتحت الرابط من داخل تطبيق آخر (فيسبوك أو واتساب) فافتحه أولًا في متصفح كروم ثم ثبّته.</p>';
+  installModal.classList.add('open');
+}
+document.getElementById('installClose').addEventListener('click', () => installModal.classList.remove('open'));
+installModal.addEventListener('click', e => { if (e.target === installModal) installModal.classList.remove('open'); });
+
+installBtn.addEventListener('click', async () => {
+  if (isStandalone() || installBtn.classList.contains('done')) return;
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice.catch(() => null);
+    deferredPrompt = null;
+    if (choice && choice.outcome === 'accepted') markInstalled();
+  } else {
+    showInstallHelp();
+  }
 });
 </script>
 </body>
